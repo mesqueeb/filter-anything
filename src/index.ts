@@ -3,6 +3,21 @@ import { F, O, S, U } from 'ts-toolbelt'
 import { recursiveOmit } from './recursiveOmit.js'
 import { recursivePick } from './recursivePick.js'
 
+type DirectKeys<P extends string> = Exclude<P, `${string}.${string}`>
+type SubPaths<P extends string, K extends string> = P extends `${K}.${infer Rest}` ? Rest : never
+type OmitPathsValue<V, P extends string> = V extends { [key in string]: unknown }
+  ? OmitPaths<V, P>
+  : V
+type OmitPaths<T, P extends string> = string extends P
+  ? Partial<T>
+  : {
+      [K in keyof T as K extends DirectKeys<P> ? never : K]: K extends string
+        ? [SubPaths<P, K>] extends [never]
+          ? T[K]
+          : OmitPathsValue<T[K], SubPaths<P, K>>
+        : T[K]
+    }
+
 /**
  * Pick returns a new object with only the props you pick
  *
@@ -32,13 +47,13 @@ export const fillable = pick
  * @template K
  * @param {T} obj The target object to omit props from
  * @param {K[]} keys The prop names you want to omit
- * @returns {O.Omit<T, K>} A new object without the omitted props
+ * @returns {OmitPaths<T, K>} A new object without the omitted props
  * @export
  */
 export function omit<T extends { [key in string]: unknown }, K extends string>(
   obj: T,
   keys: F.AutoPath<T, K>[],
-): U.Merge<O.P.Omit<T, S.Split<K, '.'>>> {
+): OmitPaths<T, K> {
   if (!isFullArray(keys)) return obj as any
 
   return recursiveOmit(obj, keys) as any
