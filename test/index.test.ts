@@ -120,3 +120,36 @@ test('pathsAreEqual', () => {
   expect(pathsAreEqual('bob', '*')).toEqual(true)
   expect(pathsAreEqual('bob.and.alice', 'bob.*.alice')).toEqual(true)
 })
+
+test('omit type removes all omitted keys when given multiple keys (issue #18)', () => {
+  const toggleProps = {
+    emits: {
+      'update:modelValue': (pressed: boolean) => String(pressed),
+      pressedChange: (pressed: boolean) => String(pressed),
+      click: (event: string) => event,
+    },
+  }
+  const res = omit(toggleProps.emits, ['update:modelValue', 'pressedChange'])
+  expect(Object.keys(res)).toEqual(['click'])
+
+  // Compile-time type assertions: omitted keys must not exist on the return type
+  type HasUpdate = 'update:modelValue' extends keyof typeof res ? true : false
+  type HasPressed = 'pressedChange' extends keyof typeof res ? true : false
+  type HasClick = 'click' extends keyof typeof res ? true : false
+  const noUpdate: HasUpdate = false
+  const noPressed: HasPressed = false
+  const hasClick: HasClick = true
+  expect([noUpdate, noPressed, hasClick]).toEqual([false, false, true])
+
+  // Multiple nested keys under the same parent
+  const nested = { a: { x: 1, y: 2, z: 3 }, b: 'keep' }
+  const resNested = omit(nested, ['a.x', 'a.y'])
+  expect(resNested).toEqual({ a: { z: 3 }, b: 'keep' })
+  type HasAX = 'x' extends keyof typeof resNested.a ? true : false
+  type HasAY = 'y' extends keyof typeof resNested.a ? true : false
+  type HasAZ = 'z' extends keyof typeof resNested.a ? true : false
+  const noAX: HasAX = false
+  const noAY: HasAY = false
+  const hasAZ: HasAZ = true
+  expect([noAX, noAY, hasAZ]).toEqual([false, false, true])
+})
